@@ -1,6 +1,6 @@
 import { chatHistorySampleData } from '../constants/chatHistory'
 
-import { ChatMessage, Conversation, ConversationRequest, CosmosDBHealth, CosmosDBStatus, UserInfo } from './models'
+import { ChatMessage, Conversation, ConversationRequest, CosmosDBHealth, CosmosDBStatus, UserInfo, Citation } from './models'
 
 export async function conversationApi(options: ConversationRequest, abortSignal: AbortSignal): Promise<Response> {
   const response = await fetch('/conversation', {
@@ -351,4 +351,57 @@ export const historyMessageFeedback = async (messageId: string, feedback: string
       return errRes
     })
   return response
+}
+
+export async function beautifyCitations(citations: Citation[]): Promise<Citation[]> {
+  try {
+    // Don't make unnecessary API calls if no citations
+    if (!citations || citations.length === 0) return citations;
+    
+    // Prepare the citations for the OpenAI request
+    const citationsToBeautify = citations.map(citation => {
+      // Extract the essential information we want to beautify
+      return {
+        id: citation.id,
+        title: citation.title || citation.displayTitle || '',
+        filepath: citation.filepath || '',
+        content: citation.content || citation.preview || '',
+        part_index: citation.part_index || 1,
+        reindex_id: citation.reindex_id || ''
+      };
+    });
+
+    // Call OpenAI to beautify the citations
+    const response = await fetch('/api/beautify-citations', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ citations: citationsToBeautify })
+    });
+
+    if (!response.ok) {
+      console.error('Failed to beautify citations:', await response.text());
+      return citations; // Return original citations on error
+    }
+
+    const beautifiedCitations = await response.json();
+    
+    // Merge the beautified data with the original citations to preserve all fields
+    return citations.map((originalCitation, index) => {
+      if (beautifiedCitations[index]) {
+        return {
+          ...originalCitation,
+          displayTitle: beautifiedCitations[index].displayTitle || originalCitation.displayTitle,
+          preview: beautifiedCitations[index].preview || originalCitation.preview,
+          content: beautifiedCitations[index].content || originalCitation.content,
+          formattedReference: beautifiedCitations[index].formattedReference
+        };
+      }
+      return originalCitation;
+    });
+  } catch (error) {
+    console.error('Error beautifying citations:', error);
+    return citations; // Return original citations on error
+  }
 }

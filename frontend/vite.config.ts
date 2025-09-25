@@ -9,10 +9,10 @@ export default defineConfig({
     emptyOutDir: true,
     sourcemap: true
   },
-  server: {
+   server: {
     proxy: {
-      '/ask': 'http://localhost:5000',
-      '/chat': 'http://localhost:5000'
+      '/conversation': 'http://127.0.0.1:8000',
+      '/frontend_settings': 'http://127.0.0.1:8000'
     }
   }
 })
